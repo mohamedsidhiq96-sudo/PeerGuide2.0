@@ -1,5 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import Header from '../components/Header';
 import Hero from '../components/Hero';
 import Marquee from '../components/Marquee';
 import FlowSection from '../components/FlowSection';
@@ -10,16 +11,7 @@ import Footer from '../components/Footer';
 const LandingPage = () => (
   <>
     <a className="skip-link" href="#main">Skip to content</a>
-    <header className="site-header" data-header>
-      <a className="brand" href="/" aria-label="PeerGuide home">
-        Peer<span>Guide</span>
-      </a>
-      <nav className="site-nav" id="site-menu" aria-label="Main navigation" data-menu>
-        <Link to="/">Home</Link>
-        <Link to="/login">Sign in</Link>
-        <Link to="/signup" className="nav-cta">Get started</Link>
-      </nav>
-    </header>
+    <Header />
     <main id="main">
       <Hero />
       <Marquee />

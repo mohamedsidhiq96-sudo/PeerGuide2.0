@@ -1,8 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { ticketService } from '../services/ticketService';
 import { profileService } from '../services/profileService';
-import { courseService } from '../services/courseService';
 import { TicketStatus } from '../types';
 
 const Dashboard = () => {
@@ -22,13 +21,7 @@ const Dashboard = () => {
   const [submitting, setSubmitting] = useState(false);
   const [postSuccess, setPostSuccess] = useState(false);
 
-  useEffect(() => {
-    if (isAuthenticated) {
-      loadTickets();
-    }
-  }, [isAuthenticated]);
-
-  const loadTickets = async () => {
+  const loadTickets = useCallback(async () => {
     if (!user) return;
     try {
       const userTickets = await ticketService.fetchTickets();
@@ -41,7 +34,13 @@ const Dashboard = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [user]);
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      loadTickets();
+    }
+  }, [isAuthenticated, loadTickets]);
 
   const validateField = (name, value) => {
     switch (name) {
@@ -93,16 +92,18 @@ const Dashboard = () => {
 
   const getStatusColor = (status) => {
     switch (status) {
-      case TicketStatus.NEEDS_A_HAND: return 'var(--red)';
-      case TicketStatus.CLAIMED: return '#2c8972';
+      case TicketStatus.NEEDS_A_HAND: return 'var(--color-destructive)';
+      case TicketStatus.CLAIMED: return 'var(--color-primary)';
       case TicketStatus.RESOLVED: return '#378e76';
-      default: return 'var(--ink)';
+      default: return 'var(--color-foreground)';
     }
   };
 
   const createdTickets = tickets.filter(t => t.creator_id === user?.id);
   const claimedTickets = tickets.filter(t => t.assigned_to === user?.id && t.creator_id !== user?.id);
   const resolvedTickets = tickets.filter(t => t.resolver_id === user?.id);
+  const totalActivity = createdTickets.length + claimedTickets.length + resolvedTickets.length;
+  const totalCreditsEarned = resolvedTickets.reduce((sum, t) => sum + (t.credits_earned || 0), 0);
 
   const tabs = [
     { id: 'post', label: 'Post Ticket', icon: '➕' },
@@ -130,7 +131,7 @@ const Dashboard = () => {
         </div>
         <div className="header-right">
           <div className="credits-badge">
-            <span className="credits-icon">💰</span>
+            <span className="credits-icon" aria-hidden="true">💰</span>
             <span className="credits-count">{profile?.credits || 0}</span>
             <span className="credits-label">credits</span>
           </div>
@@ -144,19 +145,21 @@ const Dashboard = () => {
         </div>
       )}
 
-      <nav className="dashboard-tabs" role="tablist">
+      <nav className="dashboard-tabs" role="tablist" aria-label="Dashboard sections">
         {tabs.map(tab => (
           <button
             key={tab.id}
             role="tab"
             aria-selected={activeTab === tab.id}
+            aria-controls={`panel-${tab.id}`}
+            id={`tab-${tab.id}`}
             className={`tab-button ${activeTab === tab.id ? 'active' : ''}`}
             onClick={() => setActiveTab(tab.id)}
           >
-            <span className="tab-icon">{tab.icon}</span>
+            <span className="tab-icon" aria-hidden="true">{tab.icon}</span>
             <span className="tab-label">{tab.label}</span>
             {tab.count !== undefined && tab.count > 0 && (
-              <span className="tab-count">{tab.count}</span>
+              <span className="tab-count" aria-label={`${tab.count} ${tab.label.toLowerCase()}`}>{tab.count}</span>
             )}
           </button>
         ))}
@@ -164,15 +167,15 @@ const Dashboard = () => {
 
       <main className="dashboard-content" role="tabpanel">
         {activeTab === 'post' && (
-          <section className="post-ticket-section">
+          <section id="panel-post" className="post-ticket-section" aria-labelledby="post-heading">
             <div className="section-header">
-              <h2>Post a new ticket</h2>
+              <h2 id="post-heading">Post a new ticket</h2>
               <p>Stuck on something? Describe the problem and a peer who knows the answer will claim it.</p>
             </div>
 
             {!showPostForm ? (
               <button className="button button--red button--large" onClick={() => setShowPostForm(true)}>
-                <span>+</span> Create ticket
+                <span aria-hidden="true">+</span> Create ticket
               </button>
             ) : (
               <form className="ticket-form" onSubmit={handleSubmit} noValidate>
@@ -187,8 +190,9 @@ const Dashboard = () => {
                     onChange={handleInputChange}
                     placeholder="e.g., Firebase deploy failing with permission error"
                     aria-invalid={errors.title ? 'true' : 'false'}
+                    aria-describedby={errors.title ? 'title-error' : undefined}
                   />
-                  {errors.title && <p className="field-error">{errors.title}</p>}
+                  {errors.title && <p id="title-error" className="field-error">{errors.title}</p>}
                 </div>
 
                 <div className="field">
@@ -202,8 +206,9 @@ const Dashboard = () => {
                     onChange={handleInputChange}
                     placeholder="What have you tried? What error are you seeing? Include code snippets if helpful."
                     aria-invalid={errors.details ? 'true' : 'false'}
+                    aria-describedby={errors.details ? 'details-error' : undefined}
                   />
-                  {errors.details && <p className="field-error">{errors.details}</p>}
+                  {errors.details && <p id="details-error" className="field-error">{errors.details}</p>}
                 </div>
 
                 <fieldset>
@@ -242,9 +247,9 @@ const Dashboard = () => {
         )}
 
         {activeTab === 'my-tickets' && (
-          <section className="tickets-section">
+          <section id="panel-my-tickets" className="tickets-section" aria-labelledby="my-tickets-heading">
             <div className="section-header">
-              <h2>My Tickets</h2>
+              <h2 id="my-tickets-heading">My Tickets</h2>
               <p>Tickets you posted. Click to see details.</p>
             </div>
             {createdTickets.length === 0 ? (
@@ -276,9 +281,9 @@ const Dashboard = () => {
         )}
 
         {activeTab === 'helping' && (
-          <section className="tickets-section">
+          <section id="panel-helping" className="tickets-section" aria-labelledby="helping-heading">
             <div className="section-header">
-              <h2>Tickets I'm Helping With</h2>
+              <h2 id="helping-heading">Tickets I'm Helping With</h2>
               <p>Tickets you've claimed. Mark as resolved when done.</p>
             </div>
             {claimedTickets.length === 0 ? (
@@ -316,10 +321,10 @@ const Dashboard = () => {
         )}
 
         {activeTab === 'resolved' && (
-          <section className="tickets-section">
+          <section id="panel-resolved" className="tickets-section" aria-labelledby="resolved-heading">
             <div className="section-header">
-              <h2>Resolved Tickets</h2>
-              <p>Tickets you helped resolve. Credits earned: {resolvedTickets.reduce((sum, t) => sum + (t.credits_earned || 0), 0)}</p>
+              <h2 id="resolved-heading">Resolved Tickets</h2>
+              <p>Tickets you helped resolve. Credits earned: {totalCreditsEarned}</p>
             </div>
             {resolvedTickets.length === 0 ? (
               <div className="empty-state">
@@ -346,33 +351,74 @@ const Dashboard = () => {
         )}
 
         {activeTab === 'profile' && (
-          <section className="profile-section">
+          <section id="panel-profile" className="profile-section" aria-labelledby="profile-heading">
             <div className="profile-header">
               <div className="profile-avatar">
                 {profile?.avatar_url ? (
-                  <img src={profile.avatar_url} alt={profile.name} />
+                  <img src={profile.avatar_url} alt="" />
                 ) : (
                   <span className="avatar-placeholder">{profile?.name?.charAt(0) || user?.email?.charAt(0) || '?'}</span>
                 )}
               </div>
               <div className="profile-info">
-                <h2>{profile?.name || user?.user_metadata?.name || 'Student'}</h2>
+                <h2 id="profile-heading">{profile?.name || user?.user_metadata?.name || 'Student'}</h2>
                 <p className="profile-email">{user?.email}</p>
                 <div className="profile-stats">
-                  <div className="stat">
+                  <div className="stat-card">
                     <span className="stat-value">{profile?.credits || 0}</span>
                     <span className="stat-label">Credits</span>
                   </div>
-                  <div className="stat">
-                    <span className="stat-value">{(createdTickets.length + claimedTickets.length + resolvedTickets.length)}</span>
+                  <div className="stat-card">
+                    <span className="stat-value">{totalActivity}</span>
                     <span className="stat-label">Total Activity</span>
                   </div>
-                  <div className="stat">
+                  <div className="stat-card">
                     <span className="stat-value">{resolvedTickets.length}</span>
                     <span className="stat-label">Helped</span>
                   </div>
+                  <div className="stat-card">
+                    <span className="stat-value">{totalCreditsEarned}</span>
+                    <span className="stat-label">Credits Earned</span>
+                  </div>
                 </div>
               </div>
+            </div>
+
+            <div className="profile-activity">
+              <h3>Recent Activity</h3>
+              {(createdTickets.length + claimedTickets.length + resolvedTickets.length) === 0 ? (
+                <div className="empty-state">
+                  <p>No activity yet.</p>
+                  <p className="empty-hint">Post a ticket or help a peer to get started.</p>
+                </div>
+              ) : (
+                <div className="activity-list">
+                  {[
+                    ...createdTickets.slice(0, 3).map(t => ({ ...t, type: 'posted', date: t.created_at })),
+                    ...claimedTickets.slice(0, 3).map(t => ({ ...t, type: 'claimed', date: t.claimed_at })),
+                    ...resolvedTickets.slice(0, 3).map(t => ({ ...t, type: 'resolved', date: t.resolved_at }))
+                  ]
+                    .sort((a, b) => new Date(b.date) - new Date(a.date))
+                    .slice(0, 5)
+                    .map((activity, i) => (
+                      <div key={`${activity.id}-${activity.type}-${i}`} className="activity-item">
+                        <span className="activity-icon" style={{color: getStatusColor(activity.status)}}>
+                          {activity.type === 'posted' ? '📝' : activity.type === 'claimed' ? '🤝' : '✅'}
+                        </span>
+                        <div className="activity-content">
+                          <p className="activity-title">{activity.title}</p>
+                          <p className="activity-meta">
+                            {activity.type === 'posted' ? 'Posted' : activity.type === 'claimed' ? 'Claimed' : 'Resolved'} •
+                            {new Date(activity.date).toLocaleDateString()}
+                          </p>
+                        </div>
+                        {activity.credits_offered > 0 && (
+                          <span className="activity-credits">{activity.type === 'resolved' ? '+' : ''}{activity.credits_offered} credits</span>
+                        )}
+                      </div>
+                    ))}
+                </div>
+              )}
             </div>
 
             {(profile?.badges || []).length > 0 && (

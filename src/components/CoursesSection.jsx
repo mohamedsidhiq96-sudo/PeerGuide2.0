@@ -1,5 +1,6 @@
 import React from 'react';
 import CourseCard from './CourseCard';
+import ScrollReveal from './ScrollReveal';
 
 const courses = [
   {
@@ -30,21 +31,25 @@ const courses = [
 
 const CoursesSection = () => (
   <section className="courses" id="courses" aria-labelledby="courses-title">
-    <div className="courses-header">
-      <div>
-        <p className="kicker">By students, for students</p>
-        <h2 id="courses-title" style={{maxWidth: '14ch'}}>
-          The things no syllabus<br />
-          quite explains.
-        </h2>
+    <ScrollReveal y={24} triggerStart="top 85%">
+      <div className="courses-header">
+        <div>
+          <p className="kicker">By students, for students</p>
+          <h2 id="courses-title" style={{maxWidth: '14ch'}}>
+            The things no syllabus<br />
+            quite explains.
+          </h2>
+        </div>
+        <p style={{alignSelf: 'end', marginTop: 'auto'}}>Short field notes from people who just got through the difficult part. Learn it, pass the quick check, earn credits.</p>
       </div>
-      <p style={{alignSelf: 'end', marginTop: 'auto'}}>Short field notes from people who just got through the difficult part. Learn it, pass the quick check, earn credits.</p>
-    </div>
-    <div className="course-shelf">
-      {courses.map((course, index) => (
-        <CourseCard key={index} course={course} />
-      ))}
-    </div>
+    </ScrollReveal>
+    <ScrollReveal stagger={0.15} y={30} triggerStart="top 85%" delay={0.2}>
+      <div className="course-shelf">
+        {courses.map((course, index) => (
+          <CourseCard key={index} course={course} />
+        ))}
+      </div>
+    </ScrollReveal>
   </section>
 );
 
